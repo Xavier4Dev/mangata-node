@@ -23,7 +23,6 @@ pub use mangata_support::traits::ProofOfStakeRewardsApi;
 use mangata_types::{assets::CustomMetadata, Amount, Balance, TokenId};
 use orml_tokens::{MultiTokenCurrencyAdapter, MultiTokenCurrencyExtended};
 use orml_traits::{asset_registry::AssetMetadata, parameter_type_with_key};
-pub use pallet_issuance::PoolPromoteApi;
 use sp_runtime::{Perbill, Percent};
 use std::{collections::HashMap, sync::Mutex};
 
@@ -48,79 +47,6 @@ construct_runtime!(
 		Issuance: pallet_issuance::{Pallet, Event<T>, Storage},
 	}
 );
-
-lazy_static::lazy_static! {
-	static ref PROMOTED_POOLS: Mutex<HashMap<TokenId, U256>> = {
-		let m = HashMap::new();
-		Mutex::new(m)
-	};
-}
-
-pub struct MockPromotedPoolApi;
-pub struct MockActivatedPoolQueryApi;
-
-#[cfg(test)]
-#[cfg(not(feature = "runtime-benchmarks"))]
-impl MockPromotedPoolApi {
-	pub fn instance() -> &'static Mutex<HashMap<TokenId, U256>> {
-		&PROMOTED_POOLS
-	}
-}
-
-impl mangata_support::traits::ComputeIssuance for MockPromotedPoolApi {
-	fn compute_issuance(_n: u32) {
-		todo!()
-	}
-}
-
-impl MockActivatedPoolQueryApi {
-	pub fn instance() -> &'static Mutex<HashMap<TokenId, U256>> {
-		&PROMOTED_POOLS
-	}
-}
-
-impl ActivatedPoolQueryApi for MockActivatedPoolQueryApi {
-	fn get_pool_activate_amount(_liquidity_token_id: TokenId) -> Option<u128> {
-		Some(1_u128)
-	}
-}
-
-impl PoolPromoteApi for MockPromotedPoolApi {
-	fn update_pool_promotion(liquidity_token_id: TokenId, weight: Option<u8>) {
-		let mut pools = PROMOTED_POOLS.lock().unwrap();
-		match weight {
-			Some(_) => pools.insert(liquidity_token_id, 0_u128.into()),
-			None => pools.remove(&liquidity_token_id),
-		};
-	}
-
-	fn get_pool_rewards(liquidity_token_id: TokenId) -> Option<Balance> {
-		let pools = PROMOTED_POOLS.lock().unwrap();
-		pools.get(&liquidity_token_id).map(|x| (*x).try_into().unwrap())
-	}
-
-	fn claim_pool_rewards(liquidity_token_id: TokenId, amount: Balance) -> bool {
-		let mut pools = PROMOTED_POOLS.lock().unwrap();
-		let rewards: Balance =
-			pools.get(&liquidity_token_id).map(|x| (*x).try_into().unwrap()).unwrap();
-		let new_rewards = U256::from(rewards - amount);
-		pools.insert(liquidity_token_id, new_rewards);
-		true
-	}
-
-	fn get_pool_rewards_v2(liquidity_token_id: TokenId) -> Option<sp_core::U256> {
-		let pools = PROMOTED_POOLS.lock().unwrap();
-		pools.get(&liquidity_token_id).copied()
-	}
-
-	fn len() -> usize {
-		PROMOTED_POOLS.lock().unwrap().len()
-	}
-
-	fn len_v2() -> usize {
-		PROMOTED_POOLS.lock().unwrap().len()
-	}
-}
 
 parameter_types! {
 	pub const BlockHashCount: u64 = 250;
@@ -226,7 +152,27 @@ parameter_types! {
 	pub const HistoryLimit: u32 = 10u32;
 }
 
-#[cfg(not(feature = "runtime-benchmarks"))]
+// #[cfg(not(feature = "runtime-benchmarks"))]
+// impl pallet_issuance::Config for Test {
+// 	type RuntimeEvent = RuntimeEvent;
+// 	type NativeCurrencyId = MgaTokenId;
+// 	type Tokens = orml_tokens::MultiTokenCurrencyAdapter<Test>;
+// 	type BlocksPerRound = BlocksPerRound;
+// 	type HistoryLimit = HistoryLimit;
+// 	type LiquidityMiningIssuanceVault = LiquidityMiningIssuanceVault;
+// 	type StakingIssuanceVault = StakingIssuanceVault;
+// 	type TotalCrowdloanAllocation = TotalCrowdloanAllocation;
+// 	type IssuanceCap = IssuanceCap;
+// 	type LinearIssuanceBlocks = LinearIssuanceBlocks;
+// 	type LiquidityMiningSplit = LiquidityMiningSplit;
+// 	type StakingSplit = StakingSplit;
+// 	type ImmediateTGEReleasePercent = ImmediateTGEReleasePercent;
+// 	type TGEReleasePeriod = TGEReleasePeriod;
+// 	type TGEReleaseBegin = TGEReleaseBegin;
+// 	type VestingProvider = Vesting;
+// 	type WeightInfo = ();
+// }
+//
 impl pallet_issuance::Config for Test {
 	type RuntimeEvent = RuntimeEvent;
 	type NativeCurrencyId = MgaTokenId;
@@ -245,29 +191,7 @@ impl pallet_issuance::Config for Test {
 	type TGEReleaseBegin = TGEReleaseBegin;
 	type VestingProvider = Vesting;
 	type WeightInfo = ();
-	type ActivatedPoolQueryApiType = MockActivatedPoolQueryApi;
-}
-
-#[cfg(feature = "runtime-benchmarks")]
-impl pallet_issuance::Config for Test {
-	type RuntimeEvent = RuntimeEvent;
-	type NativeCurrencyId = MgaTokenId;
-	type Tokens = orml_tokens::MultiTokenCurrencyAdapter<Test>;
-	type BlocksPerRound = BlocksPerRound;
-	type HistoryLimit = HistoryLimit;
-	type LiquidityMiningIssuanceVault = LiquidityMiningIssuanceVault;
-	type StakingIssuanceVault = StakingIssuanceVault;
-	type TotalCrowdloanAllocation = TotalCrowdloanAllocation;
-	type IssuanceCap = IssuanceCap;
-	type LinearIssuanceBlocks = LinearIssuanceBlocks;
-	type LiquidityMiningSplit = LiquidityMiningSplit;
-	type StakingSplit = StakingSplit;
-	type ImmediateTGEReleasePercent = ImmediateTGEReleasePercent;
-	type TGEReleasePeriod = TGEReleasePeriod;
-	type TGEReleaseBegin = TGEReleaseBegin;
-	type VestingProvider = Vesting;
-	type WeightInfo = ();
-	type ActivatedPoolQueryApiType = ProofOfStake;
+	type LiquidityMiningApi = ProofOfStake;
 }
 
 impl XykBenchmarkingConfig for Test {}
@@ -381,7 +305,7 @@ impl Config for Test {
 	type PoolFeePercentage = ConstU128<20>;
 	type TreasuryFeePercentage = ConstU128<5>;
 	type BuyAndBurnFeePercentage = ConstU128<5>;
-	type XykRewards = ProofOfStake;
+	type LiquidityMiningRewards = ProofOfStake;
 	type WeightInfo = ();
 	type VestingProvider = Vesting;
 	type DisallowedPools = DummyBlacklistedPool;
@@ -402,7 +326,7 @@ impl Config for Test {
 	type PoolFeePercentage = ConstU128<20>;
 	type TreasuryFeePercentage = ConstU128<5>;
 	type BuyAndBurnFeePercentage = ConstU128<5>;
-	type XykRewards = ProofOfStake;
+	type LiquidityMiningRewards = ProofOfStake;
 	type WeightInfo = ();
 	type VestingProvider = Vesting;
 	type DisallowedPools = Nothing;
@@ -416,8 +340,6 @@ impl pallet_proof_of_stake::Config for Test {
 	type RuntimeEvent = RuntimeEvent;
 	type ActivationReservesProvider = TokensActivationPassthrough<Test>;
 	type NativeCurrencyId = NativeCurrencyId;
-	type Xyk = XykStorage;
-	type PoolPromoteApi = MockPromotedPoolApi;
 	type Currency = MultiTokenCurrencyAdapter<Test>;
 	type LiquidityMiningIssuanceVault = FakeLiquidityMiningIssuanceVault;
 	type RewardsDistributionPeriod = ConstU32<10>;
@@ -429,8 +351,6 @@ impl pallet_proof_of_stake::Config for Test {
 	type RuntimeEvent = RuntimeEvent;
 	type ActivationReservesProvider = TokensActivationPassthrough<Test>;
 	type NativeCurrencyId = NativeCurrencyId;
-	type Xyk = XykStorage;
-	type PoolPromoteApi = Issuance;
 	type Currency = MultiTokenCurrencyAdapter<Test>;
 	type LiquidityMiningIssuanceVault = FakeLiquidityMiningIssuanceVault;
 	type RewardsDistributionPeriod = ConstU32<1200>;
