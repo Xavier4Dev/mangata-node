@@ -356,8 +356,6 @@ impl pallet_xcm::Config for Runtime {
 	// disable any reserve transfers from parachain
 	type XcmReserveTransferFilter = Nothing;
 	type Weigher = FixedWeightBounds<UnitWeightCost, RuntimeCall, MaxInstructions>;
-	// TODO: check
-	// type LocationInverter = LocationInverter<Ancestry>;
 	type UniversalLocation = UniversalLocation;
 	type RuntimeOrigin = RuntimeOrigin;
 	type RuntimeCall = RuntimeCall;
